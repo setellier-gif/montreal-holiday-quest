@@ -552,9 +552,29 @@ const TR={
    if(s%4===2)noise(.015,.012,d,10000);
    if(s===0&&bar%4===0)tone(mf(R+48),.8,'triangle',.016,0,d);}}
 };
+
+// karaoke ballad: original smooth-sax slow jam (Eb major, ~75 bpm)
+const KARA_MEL=(()=>{const bars=[[[79,6],[77,2],[75,4],[70,4]],[[74,4],[77,4],[79,6],[77,2]],[[75,6],[72,2],[68,4],[72,4]],[[74,8],[72,2],[70,2],[68,4]],
+ [[67,2],[70,2],[75,4],[74,2],[75,2],[77,4]],[[79,8],[82,4],[79,4]],[[77,4],[75,4],[72,4],[75,4]],[[77,12],[0,4]]];
+ const a=[];for(const b of bars)for(const[n,l]of b){a.push([n,l]);for(let i=1;i<l;i++)a.push(null)}return a})();
+const KARA_CH=[[39,[63,67,70,74]],[43,[62,65,67,70]],[44,[63,67,68,72]],[46,[63,65,68,70]]];
+function sax(f,dur,d){const a=ac();if(!a)return;const t=a.currentTime+d,o=a.createOscillator(),o2=a.createOscillator(),lf=a.createOscillator(),lg=a.createGain(),fl=a.createBiquadFilter(),g=a.createGain();
+ o.type='sawtooth';o2.type='square';o.frequency.value=f;o2.frequency.value=f*1.003;lf.frequency.value=5.2;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(f*.006,t+Math.min(.5,dur*.6));
+ lf.connect(lg);lg.connect(o.frequency);lg.connect(o2.frequency);fl.type='lowpass';fl.frequency.setValueAtTime(900,t);fl.frequency.linearRampToValueAtTime(2200,t+.08);fl.Q.value=2;
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.032,t+.05);g.gain.setValueAtTime(.028,t+dur*.8);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.12);
+ o.connect(fl);o2.connect(fl);fl.connect(g).connect(a.destination);[o,o2,lf].forEach(x=>{x.start(t);x.stop(t+dur+.15)})}
+function pad(f,dur,d){const a=ac();if(!a)return;const t=a.currentTime+d,o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=f;
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.009,t+.6);g.gain.linearRampToValueAtTime(.0001,t+dur);o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+.05)}
+TR.karaoke={step:.2,len:128,play:(i,d)=>{const s=i&15,bar=i>>4,[R,ch]=KARA_CH[bar&3];
+ const m=KARA_MEL[i];if(m&&m[0])sax(mf(m[0]),m[1]*.2-.03,d);
+ if(s===0)ch.forEach(n=>pad(mf(n),3.2,d));
+ if(s===0)tone(mf(R),.9,'triangle',.07,0,d);if(s===6)tone(mf(R),.3,'triangle',.06,0,d);if(s===8)tone(mf(R+7),.7,'triangle',.06,0,d);if(s===14)tone(mf(R+12),.25,'triangle',.05,0,d);
+ if(s===0||s===10)tone(62,.28,'sine',.13,-28,d);
+ if(s===4||s===12){noise(.45,.07,d,1100);tone(190,.07,'triangle',.05,-40,d)}
+ if(s%2===0)noise(.03,.012,d,8000);}};
 let curTrack=null,nextT=0,stepI=0,musicTimer2=null;
 function wantTrack(){if(battleMode)return battleMode;if(['title','select','world','map','pause','under','office'].includes(state))return'street';return null}
-function startMusic(){if(musicTimer2)return;musicTimer2=setInterval(()=>{if(!AC)return;const tr=music?wantTrack():null;
+function startMusic(){if(musicTimer2)return;musicTimer2=setInterval(()=>{if(!AC)return;const tr=(state==='office'&&G.office&&G.office.kara)?'karaoke':music?wantTrack():null;
   if(tr!==curTrack){curTrack=tr;stepI=0;nextT=AC.currentTime+.06}
   if(!tr)return;const T=TR[tr];while(nextT<AC.currentTime+.15){T.play(stepI%T.len,Math.max(0,nextT-AC.currentTime));stepI++;nextT+=T.step}},30)}
 
@@ -1538,20 +1558,20 @@ function renderUnder(dt){
    Plan v6: 33 x 20 tiles. Walls, doors, windows and furniture are all drawn at 70% of the art's scale so they suit
    1-tile characters. Images keep their proportions, except the elevator, which is widened so its doors look right. */
 const OFW=33,OFR=14,OFY=2,OFS=.7,FH=Math.round(64*OFS),PW=32*OFS,ofy=t=>(t+OFY)*32,ofx=t=>t*32;
-const OF_ROOMS=[['Toilets',9,0,14,3,3],['Elevator lobby',15,0,22,3,0],['Gift room',23,0,26,5,0],["Sébastien's office",27,0,32,4,1],
+const OF_ROOMS=[['Toilets',9,0,14,3,3],['Elevator lobby',15,0,22,3,0],['Gift room',23,0,26,5,0],["Sébastien's office",27,0,32,5,1],
  ['Conference room',0,7,9,13,1],["Victoria's office",10,10,14,13,1],["Jonathan's office",27,9,32,13,1]];
 // horizontal walls seen from the south: [line, x0, x1 (tiles, inclusive), base piece (p plain · g glass), specials]
 // special k: W window · E elevators (exit) · d door · m men's door · o opening (w tiles wide)
 const OF_FACES=[
  [0,0,32,'p',[{x:1.3,k:'W'},{x:5.3,k:'W'},{x:15.3,k:'E'},{x:20.6,k:'W'},{x:24.3,k:'W'},{x:29.4,k:'W'}]],
  [4,9,14,'p',[{x:13.2,k:'m'}]],
- [4,15,22,'p',[{x:16,k:'o',w:6}]],
- [5,27,32,'p',[{x:29.3,k:'d'}]],
+ [4,15,22,'p',[{x:19,k:'o',w:3}]],
+ [6,27,32,'p',[{x:29.3,k:'d'}]],
  [7,0,9,'p',[]],
  [10,10,14,'g',[]],
  [9,27,32,'p',[{x:29.3,k:'d'}]]];
 // vertical walls (thin caps): [x line, y0, y1, style w|g, gaps [[row0,row1]]]
-const OF_VW=[[9,0,4,'w',[[1,2]]],[12,0,4,'w'],[15,0,4,'w'],[23,0,5,'w'],[27,0,5,'w'],[10,7,14,'w',[[7,8]]],[15,10,14,'g',[[11,12]]],[27,9,14,'w']];
+const OF_VW=[[9,0,4,'w',[[1,2]]],[12,0,4,'w'],[15,0,4,'w'],[23,0,5,'w'],[27,0,6,'w'],[10,7,14,'w',[[7,8]]],[15,10,14,'g',[[11,12]]],[27,9,14,'w']];
 const OF_WIN_S=[1.5,5.6,9.7,13.8,17.9,22,26.1,30.2],OF_WIN_WE=[1,4.5,8,11.3];
 // furniture: [image, x, y (tiles, top-left), solid fraction from the bottom, mirror, extra horizontal factor]
 const OF_FURN=[['of_counter9.webp',.6,.1,1,0,.85],['of_ktable.webp',1.5,2.2,.7],['of_p_balloons.webp',7.4,.8,.3],['of_p_speaker.webp',7.6,3.6,.5],['of_p_plant_tall.webp',.2,3.9,.35],
@@ -1560,15 +1580,15 @@ const OF_FURN=[['of_counter9.webp',.6,.1,1,0,.85],['of_ktable.webp',1.5,2.2,.7],
  ['of_p_gifts.webp',23.3,.3,.6],['of_p_gifts.webp',25,.7,.6],['of_p_gifts.webp',23.5,2.4,.6],['of_p_gifts.webp',25.1,2.8,.6],['of_p_boxes.webp',24.4,4,.5],
  ['of_desk.webp',29.6,.7,.7],['of_p_shelf.webp',31.7,.1,.4],['of_p_plant_tall.webp',27.3,.1,.35],['of_p_cabinet.webp',31.9,2.5,.5],
  ['of_desk.webp',29.6,9.4,.7],['of_p_shelf.webp',31.7,9.1,.4],['of_p_plant_tall.webp',27.3,12.3,.35],['of_p_cabinet.webp',31.9,12.5,.5],
- ['of_conf.webp',.8,9,.9],['of_p_tv.webp',.2,7.1,.4],['of_p_whiteboard.webp',8.4,11.4,.4],['of_p_plant_tall.webp',8.9,12.2,.35],
+ ['of_conf.webp',.8,9,.9],['of_p_plant_tall.webp',.2,7.1,.35],['of_p_tv.webp',2.4,7.1,.4],['of_p_whiteboard.webp',5.8,7.1,.4],
  ['of_desk.webp',10.4,10.2,.7],['of_desk.webp',10.4,12.3,.7],['of_p_plant_short.webp',14.3,12.9,.5],
- ['of_p_plant_tall.webp',26.2,6.2,.35],
- ...[[17,0],[21,0],[23,1]].flatMap(([x,fl])=>[11.2,12.6].map(y=>['of_sdesk.webp',x,y,1,fl]))];
+ 
+ ...[[17,0],[21,0],[23,1]].flatMap(([x,fl])=>[10.2,11.6].map(y=>['of_sdesk.webp',x,y,1,fl]))];
 const OF_PLANTERS=[[16,8.4,3],[20.5,8.4,5]];
-const OF_NOTE={victoria:[11.2,10.5],franck:[17.1,12.3],karl:[21.1,11.6],omar:[21.1,13],steven:[23.1,11.6],joselin:[23.1,13],sebastien:[30.4,1.1],jonathan:[30.4,9.8]};
+const OF_NOTE={victoria:[11.2,10.5],franck:[17.1,11.3],karl:[21.1,10.6],omar:[21.1,12],steven:[23.1,10.6],joselin:[23.1,12],sebastien:[30.4,1.1],jonathan:[30.4,9.8]};
 const OF_PEOPLE=[{k:'santa',x:.6,y:11.6,bg:'office_conf',place:'ALDRED · CONFERENCE ROOM'},{k:'victoria',x:13.2,y:11.3,bg:'aldred_office',place:"ALDRED · VICTORIA'S OFFICE"},
- {k:'franck',x:16,y:12.2,bg:'office_open',place:'ALDRED · OPEN OFFICE'},{k:'karl',x:20,y:11.5,bg:'office_open',place:'ALDRED · OPEN OFFICE'},{k:'omar',x:20,y:12.9,bg:'office_open',place:'ALDRED · OPEN OFFICE'},
- {k:'steven',x:23.8,y:11.5,bg:'office_open',place:'ALDRED · OPEN OFFICE'},{k:'joselin',x:23.8,y:12.9,bg:'office_open',place:'ALDRED · OPEN OFFICE'},
+ {k:'franck',x:16,y:11.2,bg:'office_open',place:'ALDRED · OPEN OFFICE'},{k:'karl',x:20,y:10.5,bg:'office_open',place:'ALDRED · OPEN OFFICE'},{k:'omar',x:20,y:11.9,bg:'office_open',place:'ALDRED · OPEN OFFICE'},
+ {k:'steven',x:23.8,y:10.5,bg:'office_open',place:'ALDRED · OPEN OFFICE'},{k:'joselin',x:23.8,y:11.9,bg:'office_open',place:'ALDRED · OPEN OFFICE'},
  {k:'sebastien',x:30,y:2.3,bg:'aldred_office',place:"ALDRED · SÉBASTIEN'S OFFICE"},{k:'jonathan',x:30,y:11.1,bg:'aldred_office',place:"ALDRED · JONATHAN'S OFFICE"}];
 
 const OF_LINES={
@@ -1622,7 +1642,7 @@ async function enterOffice(){
  stopBattleBg();show('#enc',false);show('#hud');$('#choices').classList.remove('on');adv=null;chooser=null;state='office';last=performance.now();for(const k in keys)keys[k]=false;
  sfx.door();updHud();toast(first?'<b>The Aldred office.</b> The whole team is here getting ready for the party. Take the elevator to leave.':'Back upstairs at the office.',4200)}
 
-function exitOffice(){state='world';G.doorLock='aldred';exitLot();last=performance.now();for(const k in keys)keys[k]=false;$('#prompt').style.display='none';sfx.door();toast('Back on the street. The party needs those supplies!',2600)}
+function exitOffice(){if(G.office)G.office.kara=null;state='world';G.doorLock='aldred';exitLot();last=performance.now();for(const k in keys)keys[k]=false;$('#prompt').style.display='none';sfx.door();toast('Back on the street. The party needs those supplies!',2600)}
 async function officeTalk(n){
  const O=G.office;state='enc';const name=n.k==='santa'?'SANTA':HEROES[n.k].name;
  openEnc(n.k,{bg:n.bg,place:n.place});
@@ -1634,7 +1654,10 @@ async function officeTalk(n){
   else{await say('R',name,pick(['See you at the party!','Joyeuses fêtes!','Save me some bûche!']),0,2);break}}
  stopBattleBg();show('#enc',false);show('#hud');$('#choices').classList.remove('on');adv=null;chooser=null;state='office';last=performance.now();for(const k in keys)keys[k]=false;updHud()}
 function ofNear(){const O=G.office;let best=null,bd=40;for(const n of O.npcs){const d=Math.hypot(O.p.x-n.x,O.p.y-n.y);if(d<bd){bd=d;best=n}}return best}
-function officeInteract(){const n=ofNear();if(n)officeTalk(n)}
+const KARA_AT=[ofx(7.6)+12,ofy(3.6)+30];
+function nearKara(){const p=G.office.p;return Math.hypot(p.x-KARA_AT[0],p.y-KARA_AT[1])<46}
+function officeInteract(){const n=ofNear();if(n)return officeTalk(n);
+ const O=G.office;if(!O.kara&&nearKara()){ac();O.kara={x:O.p.x,y:O.p.y};toast('♪ Karaoke night! Walk away to stop the music.',2400)}}
 
 function updOffice(dt){
  const O=G.office,p=O.p;O.t+=dt;G.t+=dt;O.fx=O.fx.filter(f=>(f.t+=dt)<1);
@@ -1648,7 +1671,8 @@ function updOffice(dt){
  if(!O.lock&&atE&&vy<0)return exitOffice();
  for(const n of O.npcs){if(Math.hypot(n.x-p.x,n.y-p.y)<72)n.dir=Math.abs(p.x-n.x)>Math.abs(p.y-n.y)?(p.x>n.x?'right':'left'):(p.y>n.y?'down':'up');else n.dir='down'}
  $('#loc').textContent='The Aldred · '+ofArea(p.x,p.y);
- const n=ofNear(),pr=$('#prompt');const txt=n?`E · Talk to ${n.k==='santa'?'Santa':HEROES[n.k].name}`:(atE?'▲ Elevator · back to the street':'');
+ if(O.kara&&Math.hypot(p.x-O.kara.x,p.y-O.kara.y)>=32)O.kara=null;
+ const n=ofNear(),pr=$('#prompt');const txt=n?`E · Talk to ${n.k==='santa'?'Santa':HEROES[n.k].name}`:O.kara?'♪ Singing… walk away to stop':nearKara()?'E · Sing karaoke':(atE?'▲ Elevator · back to the street':'');
  pr.textContent=txt;pr.style.display=txt?'block':'none'}
 function renderOffice(dt){
  const O=G.office,p=O.p,vw=960/Z,vh=600/Z,WWp=ofx(OFW),WHp=ofy(OFR);
@@ -1682,7 +1706,7 @@ function renderOffice(dt){
  // decorations on the north wall: string lights, banner; mistletoe by the conference door
  const li=uIm('of_p_lights.webp');if(li){const lw=li.naturalWidth/2*OFS,lh=li.naturalHeight/2*OFS;for(const [a,b] of [[0,8],[15,22],[23,26]])for(let x=ofx(a);x<ofx(b+1)-2;x+=lw)ctx.drawImage(li,x,ofy(0)-FH+1,Math.min(lw,ofx(b+1)-x),lh)}
  const bn=uIm('of_p_banner.webp');if(bn)ctx.drawImage(bn,ofx(18),ofy(0)-FH+8,bn.naturalWidth/2*OFS,bn.naturalHeight/2*OFS);
- const mt=uIm('of_p_mistletoe.webp');if(mt)ctx.drawImage(mt,ofx(10.15),ofy(7.3),mt.naturalWidth/2*OFS,mt.naturalHeight/2*OFS);
+ 
  // entities, depth-sorted
  const vis=(x,y,m=120)=>x>cx-m&&x<cx+vw+m&&y>cy-m&&y<cy+vh+m,ents=[];
  for(const f of OF_FURN){const b=ofFurnBox(f);if(!vis(b.x+b.w/2,b.y+b.h/2))continue;
